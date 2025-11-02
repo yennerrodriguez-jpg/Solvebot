@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rubik’s Cube Timer — Blue Modern</title>
+  <style>
+    :root{
+      --bg1:#1e3c72; --bg2:#2a5298; --accent:#29b6f6; --accent-dark:#0288d1;
+      --card-bg: rgba(255,255,255,0.04); --muted: rgba(255,255,255,0.85);
+      --input-bg: #f0f8ff;
+    }
+    html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, system-ui;}
+    body{
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      display:flex;align-items:center;justify-content:center;padding:28px;color:#fff;
+    }
+    .card{
+      width:100%;max-width:480px;background:var(--card-bg);border-radius:14px;padding:26px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);text-align:center;
+    }
+    h1{margin:0;font-size:1.4rem}
+    #timer{font-size:3.8rem;margin:18px 0;font-weight:700}
+    .controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+    button{
+      background:var(--accent);color:#033247;border:none;padding:10px 16px;border-radius:10px;
+      font-weight:700;cursor:pointer;min-width:92px;transition:transform .12s,background .12s;
+    }
+    button.secondary{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.06)}
+    button:hover{transform:translateY(-3px);background:var(--accent-dark)}
+    button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+    .inputs{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+    label{display:block;font-size:.82rem;margin-bottom:6px;color:rgba(255,255,255,0.92)}
+    input[type=number]{
+      width:170px;padding:10px;border-radius:8px;border:2px solid rgba(144,202,249,0.5);
+      background:var(--input-bg);color:#123;font-weight:600;font-size:1rem;
+    }
+    #result{min-height:22px;margin-top:12px;font-weight:700}
+    .status{font-size:.86rem;margin-top:6px;color:rgba(255,255,255,0.85)}
+    a{color:#bfefff;text-decoration:none;font-weight:700}
+    a:hover{text-decoration:underline}
+  </style>
+</head>
+<body>
+  <div class="card" role="region" aria-label="Rubik's Cube Timer">
+    <h1>🧩 Rubik’s Cube Timer</h1>
+    <div id="timer" aria-live="polite">0s</div>
+
+    <div class="controls">
+      <button id="startBtn" type="button">Start</button>
+      <button id="stopBtn" class="secondary" type="button" disabled>Stop</button>
+      <button id="resetBtn" class="secondary" type="button">Reset</button>
+    </div>
+
+    <div class="inputs">
+      <div>
+        <label for="prevTime">Previous Solve (s)</label>
+        <input id="prevTime" type="number" min="0" step="1" placeholder="e.g. 45">
+      </div>
+      <div>
+        <label for="bestTime">Best Time (s)</label>
+        <input id="bestTime" type="number" min="0" step="1" placeholder="e.g. 30">
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <button id="checkBtn" type="button">Check Improvement</button>
+    </div>
+
+    <div id="result" aria-live="polite"></div>
+    <div class="status" id="runningStatus">Not running</div>
+
+    <div style="margin-top:12px;font-size:.95rem">
+      🔗 <a target="_blank" rel="noopener" href="https://docs.google.com/document/d/1is_M3rcGofPR0R6WK9Dgzk548m7p7Fjb4yPapUSmD98/edit?usp=sharing">Current record holder</a>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let seconds = 0;
+    let timerInterval = null;
+    let isRunning = false;
+
+    // Elements
+    const timerEl = document.getElementById('timer');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const checkBtn = document.getElementById('checkBtn');
+    const prevInput = document.getElementById('prevTime');
+    const bestInput = document.getElementById('bestTime');
+    const resultEl = document.getElementById('result');
+    const statusEl = document.getElementById('runningStatus');
+
+    // Helpers
+    function updateTimerDisplay() { timerEl.textContent = `${seconds}s`; }
+    function setRunning(r) {
+      isRunning = r;
+      startBtn.disabled = r;
+      stopBtn.disabled = !r;
+      statusEl.textContent = r ? 'Running — good luck!' : 'Not running';
+    }
+
+    // Start: prevents multiple intervals
+    function startTimer() {
+      if (isRunning) return;
+      seconds = 0;
+      updateTimerDisplay();
+      setRunning(true);
+      // Use clearInterval guard just in case
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      timerInterval = setInterval(() => {
+        seconds += 1; // count only seconds
+        updateTimerDisplay();
+      }, 1000);
+    }
+
+    // Stop: clear the interval and show final time
+    function stopTimer() {
+      if (!isRunning) return;
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      setRunning(false);
+      resultEl.textContent = `Final time: ${seconds}s`;
+    }
+
+    // Reset everything
+    function resetTimer() {
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      seconds = 0;
+      updateTimerDisplay();
+      setRunning(false);
+      resultEl.textContent = '';
+      // optional: clear inputs? keep them — user choice
+    }
+
+    // Check improvement (previous -> measured). Best used after stopping.
+    function checkImprovement() {
+      const prev = parseFloat(prevInput.value);
+      const best = parseFloat(bestInput.value);
+      if (!Number.isFinite(prev) || prev <= 0) {
+        resultEl.textContent = '⚠️ Please enter a valid previous time (> 0).';
+        return;
+      }
+      // measured uses current seconds (if running you can check live)
+      const measured = seconds;
+      const pct = ((prev - measured) / prev) * 100;
+      const absPct = Math.abs(pct).toFixed(2);
+      const direction = pct > 0 ? 'improved' : (pct < 0 ? 'got worse' : 'no change');
+      // show best if present
+      const bestText = Number.isFinite(best) && best > 0 ? ` Best: ${best}s.` : '';
+      resultEl.textContent = `You ${direction} by ${absPct}% (measured: ${measured}s).${bestText}`;
+    }
+
+    // Events
+    startBtn.addEventListener('click', startTimer);
+    stopBtn.addEventListener('click', stopTimer);
+    resetBtn.addEventListener('click', resetTimer);
+    checkBtn.addEventListener('click', checkImprovement);
+
+    // Init
+    updateTimerDisplay();
+    setRunning(false);
+
+    // Optional: keyboard space toggles start/stop when focused on body (accessible)
+    document.body.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!isRunning) startTimer(); else stopTimer();
+      }
+    });
+  </script>
+</body>
+</html>
